@@ -996,7 +996,7 @@ const Order = {
       if (!order.fmts.size) { notify('error'); return toast('Выберите хотя бы одну игру'); }
       if (!$('#ocontact').value.trim()) { notify('error'); $('#ocontact').focus(); return toast('Оставьте контакт для связи'); }
       sendRequest('order', { contact: $('#ocontact').value.trim(), name: tgUser('name'), formats: [...order.fmts], guests: order.guests, lang: order.lang, date: order.date, message: order.note.trim() },
-        'Заявка принята', `${[...order.fmts].join(', ')} · ${order.guests} гостей · ${order.lang}. Менеджер свяжется с вами в ближайшее время.`, () => { order.date = order.note = ''; route(); });
+        'Заявка принята', 'Менеджер свяжется с вами в ближайшее время.', () => { order.date = order.note = ''; route(); });
     });
   },
 };
