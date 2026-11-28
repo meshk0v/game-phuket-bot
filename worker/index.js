@@ -439,21 +439,25 @@ const readState = async (env) => (await env.CONFIG.get('state', 'json')) || { re
 const CLUB_CITY = 'phuket'; // в API клуба нет городов: все игры — пхукетские, остальные города берутся из KV
 const clubEvent = (g) => {
   const title = g.title_ru || g.format?.name_ru || (g.kind === 'event' ? 'Мероприятие' : 'Игра');
-  const place = g.place || (g.venue ? { name: g.venue.name_ru, maps_url: g.venue.maps_url } : null);
+  const place = g.place || (g.venue ? { name: g.venue.name_ru, address: g.venue.address_ru, maps_url: g.venue.maps_url } : null);
   return {
     id: 'gp' + g.id, city: CLUB_CITY, repeat: 'once', date: g.starts_at.slice(0, 10), time: g.starts_at.slice(11, 16),
-    type: g.kind === 'event' ? title : g.format?.name_ru || title, title,
+    type: g.title_ru || g.format?.name_ru || title, title,
     place: place?.name || 'Место уточняется', area: g.district?.name || '',
     map: /^https:\/\//.test(place?.maps_url || '') ? place.maps_url : '',
-    price: Number.isFinite(g.price_thb) ? g.price_thb : null, dur: '', desc: '', blue: g.kind === 'event', active: true,
+    price: Number.isFinite(g.price_thb) ? g.price_thb : null, dur: '', desc: g.description_ru || '', blue: g.kind === 'event', active: true,
+    gather: g.gather_time || g.gather_at?.slice(11, 16) || '', address: place?.address || g.venue?.address_ru || '', host: g.host?.name || '',
   };
 };
+const AFISHA_DAYS = 31; // афиша на месяц вперёд (API позволяет до 62 дней)
+const phuketDay = (shift) => new Date(Date.now() + 7 * 3600e3 + shift * 86400e3).toISOString().slice(0, 10);
+const afishaRange = () => ({ from: phuketDay(0), to: phuketDay(AFISHA_DAYS) });
 let clubCache = { at: 0, events: [] }; // клуб разрешает кэшировать список игр не дольше 60 секунд
 async function clubEvents(env) {
   if (!gpEnabled(env)) return [];
   if (Date.now() - clubCache.at < 60e3) return clubCache.events;
   try {
-    const { games } = await gpGames(env);
+    const { games } = await gpGames(env, afishaRange());
     clubCache = { at: Date.now(), events: (games || []).filter((g) => g?.id && g.starts_at).map(clubEvent) };
   } catch (e) {
     console.log('club api:', e.code, e.message); // клуб недоступен — отдаём последний удачный список
@@ -478,8 +482,7 @@ async function adminGames(req, env, url, send) {
   const initData = initOf(req), gameId = url.pathname.split('/')[4];
   try {
     if (req.method === 'GET' && !gameId) {
-      const day = (shift) => new Date(Date.now() + 7 * 3600e3 + shift * 86400e3).toISOString().slice(0, 10); // даты — по Пхукету
-      const [list, refs] = await Promise.all([gpGames(env, { from: day(0), to: day(61), initData }), gpRefs(env, initData)]);
+      const [list, refs] = await Promise.all([gpGames(env, { from: phuketDay(0), to: phuketDay(61), initData }), gpRefs(env, initData)]);
       return send(200, { games: list.games || [], refs });
     }
     if ((req.method === 'POST' && !gameId) || (req.method === 'PATCH' && gameId)) {
@@ -583,7 +586,7 @@ export default {
         if (!u) return send(401, { error: 'Откройте приложение из Telegram' });
         // «Вы записаны» — только если по записи есть чек (голос в опросе или запись без оплаты не считаются)
         try {
-          const { games } = await gpGames(env, { initData: initOf(req) });
+          const { games } = await gpGames(env, { ...afishaRange(), initData: initOf(req) });
           return send(200, { items: (games || []).filter((x) => x.my_signup?.has_receipt).map((x) => ({ e: 'gp' + x.id, d: x.starts_at.slice(0, 10), k: 'paid', c: !!x.my_signup.paid_confirmed })) });
         } catch (e) { return gpFail(send, e); }
       }

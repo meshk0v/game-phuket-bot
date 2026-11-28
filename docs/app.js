@@ -491,7 +491,7 @@ const Afisha = {
       <button class="wd ${e.blue ? 'bl' : ''} ${e === sel ? 'on' : ''}" data-day="${esc(e.id)}"><small>${WD[e.dow]}</small><b>${e.date.getUTCDate()}</b></button>`).join('')}
     </div>
     <div id="feat">${feature(sel)}</div>
-    <div class="sec"><h3 class="d">Вся неделя</h3></div>
+    <div class="sec"><h3 class="d">Все игры</h3></div>
     ${EVENTS.map((e) => `
       <button class="ev ${e.blue ? 'bl' : ''} ${myReg(e) ? 'is-booked' : ''}" data-go="event/${esc(e.id)}">
         <div class="day">${WD_FULL[e.dow]}, ${fmtDate(e)}</div>
@@ -561,9 +561,12 @@ const EventPage = {
       <div class="num">${String(e.date.getUTCDate()).padStart(2, '0')}</div>
       <span class="cap ${e.blue ? 'blue' : 'red'}">${WD_FULL[e.dow]}, ${fmtDate(e)} · ${e.time}</span>
       <h1 class="d">${esc(e.title)}</h1>
+      ${e.desc ? `<p class="lead">${esc(e.desc)}</p>` : ''}
     </section>
     <div class="facts">
-      <div class="fact wide"><span>Где</span><b>${esc(e.place)}</b><div class="mute" style="font-size:13px;margin-top:2px">${esc(e.area)}</div>${e.map ? '<button class="maplink" data-map>Открыть на карте ›</button>' : ''}</div>
+      <div class="fact wide"><span>Где</span><b>${esc(e.place)}</b><div class="mute" style="font-size:13px;margin-top:2px">${esc(e.area)}</div>${e.address ? `<div class="mute" style="font-size:13px;margin-top:6px">${esc(e.address)}</div>` : ''}${e.map ? '<button class="maplink" data-map>Открыть на карте ›</button>' : ''}</div>
+      ${e.gather ? `<div class="fact"><span>Сбор</span><b>${esc(e.gather)}</b></div><div class="fact"><span>Начало</span><b>${esc(e.time)}</b></div>` : ''}
+      ${e.host ? `<div class="fact"><span>Ведущий</span><b>${esc(e.host)}</b></div>` : ''}
       ${gpOf(e) ? `<div class="fact wide"><span>Стоимость</span><b>Мужчины — ${num(gpOf(e).m)} ${gpOf(e).cur}<br>Девушки — ${num(gpOf(e).f)} ${gpOf(e).cur}</b></div>` : `<div class="fact"><span>Стоимость</span><b>${priceTxt(e.price)}</b></div>`}
       ${e.dur ? (() => { const [main, ...rest] = e.dur.split(' · '), note = rest.join(' · '); const long = !note && main.length > 18; return `<div class="fact ${note || long ? 'wide' : ''}"><span>Длительность</span><b class="${long ? 'long' : ''}">${esc(main)}</b>${note ? `<small class="fnote">${esc(note)}</small>` : ''}</div>`; })() : ''}
     </div>
@@ -1156,6 +1159,7 @@ const gameForm = (g) => ({
   kind: g?.kind || 'game', date: g?.starts_at.slice(0, 10) || '', time: g?.starts_at.slice(11, 16) || '19:00',
   gather_time: g ? g.gather_at?.slice(11, 16) || '' : '18:30', game_type_id: String(g?.format?.id || ''), venue_id: String(g?.venue?.id || ''),
   host_id: String(g?.host?.id || ''), price_thb: String(g?.price_thb ?? 600), title_ru: g?.title_ru || '',
+  description_ru: g?.description_ru || '',
   place_name: g && !g.venue ? g.place?.name || '' : '', place_address: g && !g.venue ? g.place?.address || '' : '', place_maps_url: g && !g.venue ? g.place?.maps_url || '' : '',
 });
 let admKind = 'game';
@@ -1282,7 +1286,7 @@ const AdminEvent = {
     return `
     <h1 class="d big">${g ? esc(gameName(g)) : 'Новая<br><span class="red">игра</span>'}</h1>
     ${g ? '' : '<div class="field"><div class="seg" id="g-kind"><button data-v="game" class="on">Игра клуба</button><button data-v="event">Мероприятие</button></div></div>'}
-    <div class="field" data-only="event"><label>Название</label>${inp('title_ru', 'Например: Вечер настолок', 'text', 120)}</div>
+    <div class="field"><label>Название</label>${inp('title_ru', 'Например: Вечер настолок', 'text', 120)}</div>
     <div class="field"><label>Дата и начало (время Пхукета)</label>${inp('date', '', 'date')}${inp('time', '', 'time')}</div>
     <div class="field"><label>Время сбора</label>${inp('gather_time', '', 'time')}</div>
     <div class="field"><label>Формат</label><select class="inp" id="g-game_type_id">${opts(ADM.refs.formats, v.game_type_id, 'Не выбран')}</select></div>
@@ -1290,6 +1294,7 @@ const AdminEvent = {
     <div class="field" data-own>${inp('place_name', 'Своё место: название')}${inp('place_address', 'Адрес', 'text', 300)}${inp('place_maps_url', 'Ссылка на карту (https://…)', 'url', 300)}</div>
     <div class="field"><label>Ведущий</label><select class="inp" id="g-host_id">${opts(ADM.refs.hosts, v.host_id, 'Не указан')}</select></div>
     <div class="field"><label>Цена за место, ฿</label><input class="inp" id="g-price_thb" type="number" min="0" step="1" inputmode="numeric" value="${esc(v.price_thb)}"></div>
+    <div class="field"><label>Описание (необязательно)</label><textarea class="inp" id="g-description_ru" maxlength="4000" rows="5" placeholder="Пара предложений о вечере">${esc(v.description_ru)}</textarea></div>
     ${!g ? '' : g.status === 'cancelled' ? '<button class="btn ghost" style="margin-top:26px" id="g-restore">Вернуть игру</button>' : '<button class="btn ghost danger" id="g-cancel">Отменить игру</button>'}`;
   },
   bind: (id) => {
@@ -1302,7 +1307,7 @@ const AdminEvent = {
     $$('input.inp[type="time"]').forEach(styledTime);
     $$('input.inp[type="date"]').forEach((i) => styledDate(i));
     const sync = () => {
-      $$('[data-only="event"]').forEach((x) => (x.style.display = admKind === 'event' ? '' : 'none'));
+      $('#g-title_ru').placeholder = admKind === 'event' ? 'Например: Вечер настолок' : 'Необязательно — иначе покажем формат';
       $('[data-own]').style.display = admKind === 'event' && !val('venue_id') ? '' : 'none';
       $('#g-venue_id').options[0].textContent = admKind === 'event' ? 'Своё место' : 'Не выбрано';
       labels.forEach((f) => f());
@@ -1319,7 +1324,7 @@ const AdminEvent = {
       if (admKind === 'event' && !val('title_ru')) return fail('Введите название');
       if (own && !val('place_name')) return fail('Выберите место или введите своё');
       const keys = ['date', 'time', 'gather_time', 'game_type_id', 'venue_id', 'host_id', 'price_thb',
-        ...(admKind === 'event' ? ['title_ru'] : []), ...(own ? ['place_name', 'place_address', 'place_maps_url'] : [])];
+        'title_ru', 'description_ru', ...(own ? ['place_name', 'place_address', 'place_maps_url'] : [])];
       const cast = (k, x) => (x === '' ? null : /_id$|price_thb/.test(k) ? Number(x) : x);
       // новая игра — все заполненные поля; правка — только изменённые
       const changed = keys.filter((k) => (g ? val(k) !== before[k] : val(k) !== ''));

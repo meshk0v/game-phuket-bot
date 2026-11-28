@@ -110,7 +110,7 @@ html.desk .gv-a:disabled{opacity:.25}
 .poster.bl{background:radial-gradient(90% 70% at 90% 10%,rgba(61,139,255,.3),transparent 60%)}
 .poster .num{position:absolute;right:6px;top:-6px;font:700 170px/1 var(--display);color:transparent;-webkit-text-stroke:1.5px rgba(255,255,255,.12)}
 .poster h1{font-size:52px;position:relative;margin-top:10px}
-.poster .lead{margin-top:14px;position:relative}
+.poster .lead{margin-top:14px;position:relative;white-space:pre-line;overflow-wrap:anywhere}
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:20px}
 .fact{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .fact span{display:block;font:500 10px Inter;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-bottom:4px}
