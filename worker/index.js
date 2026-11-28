@@ -1,7 +1,7 @@
 // Cloudflare Worker: API для мини-аппа Game Phuket (города и афиша).
 // Хранилище — Workers KV (ключ "state"). Тот же API, что и в server.js.
 import DEFAULT_CFG from '../docs/default-config.json';
-import { gpEnabled, gpGames, gpRefs, gpSignup, gpRequest, gpReceipt, gpCreateGame, gpPatchGame } from './gpApi.js';
+import { gpEnabled, gpGames, gpRefs, gpSignup, gpCancel, gpRequest, gpReceipt, gpCreateGame, gpPatchGame } from './gpApi.js';
 
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -266,6 +266,38 @@ async function register(req, env, send) {
   return send(200, { ok: true, kind: method === 'manager' ? 'manager' : 'paid' });
 }
 
+// Отмена записи гостем: отменяет база клуба, менеджеру и гостю — сообщения
+async function cancelSignup(req, env, send) {
+  const user = await userOf(req, env);
+  if (!user) return send(401, { error: 'Откройте приложение из Telegram' });
+  const rate = await rateOk(env, user, 'cancel', 10);
+  if (!rate.ok) return send(429, { error: 'Слишком много отмен, попробуйте через час' });
+  const b = await req.json().catch(() => ({}));
+  const state = await readAfisha(env);
+  const ev = state.config.events.find((e) => e.id === b.eventId);
+  if (!ev || !/^gp\d+$/.test(ev.id)) return send(404, { error: 'Игра не найдена или уже началась' });
+  const city = state.config.cities.find((c) => c.id === ev.city);
+  // что было в записи — для сообщения менеджеру (если не получится узнать, отменяем всё равно)
+  const mine = await gpGames(env, { from: ev.date, to: ev.date, initData: initOf(req) })
+    .then((r) => r.games?.find((g) => 'gp' + g.id === ev.id)?.my_signup, () => null);
+  try { await gpCancel(env, initOf(req), ev.id.slice(2), idemKey(user, b.idem)); } catch (e) { return gpFail(send, e); }
+  await rate.bump();
+  const d = new Date(ev.date + 'T00:00:00Z'), when = `${WD_FULL[d.getUTCDay()]}, ${d.getUTCDate()} ${MON[d.getUTCMonth()]}, ${ev.time}`;
+  const paidBy = METHOD_NAME[Object.keys(PAY_API).find((k) => PAY_API[k] === mine?.pay_method)];
+  const paid = mine?.has_receipt ? `💳 Чек был прислан${paidBy ? ` · ${paidBy}` : ''} — <b>свяжитесь с гостем по возврату</b>` : '';
+  const text = [
+    '❌ <b>Отмена записи</b>', '',
+    `<blockquote>🎭 <b>${h(ev.title)}</b>\n📅 ${h(when)}\n📍 ${h(ev.place)}${city ? ' (' + h(city.name) + ')' : ''}</blockquote>`, '',
+    ...(mine?.seats ? [`👥 <b>${Number(mine.seats)}</b> чел.`] : []), ...(paid ? [paid] : []), '',
+    who(user),
+  ].join('\n');
+  const logBase = { ...userLog(user), c: ev.city, e: ev.title, d: when, p: mine?.seats };
+  await deliver(env, ev.city, text, null, { inline_keyboard: [profileRow(user)] }, logBase);
+  await logAdd(env, { ...logBase, a: 'cancel' });
+  await tgCall(env, 'sendMessage', { chat_id: user.id, parse_mode: 'HTML', text: `Запись отменена.\n\n🎭 ${h(ev.title)}\n📅 ${h(when)}\n\nПо возврату оплаты с вами свяжется менеджер.` });
+  return send(200, { ok: true });
+}
+
 const REQ_KIND = { ask: 'question', coop: 'partnership', order: 'order', custom: 'event' };
 async function request(req, env, send) {
   const user = await userOf(req, env);
@@ -385,12 +417,12 @@ async function onUpdate(env, u) {
     const mine = Object.entries(cityManagers(env)).filter(([, ids]) => ids.includes(uid)).map(([c]) => c);
     if (!isAdm && !mine.length) return;
     const st = await readState(env), cityName = (id) => st.config.cities.find((c) => c.id === id)?.name || '';
-    const { items } = await logRead(env, { want: 15, types: ['reg', 'ok', 'ask', 'coop', 'order', 'custom', 'fail'] });
+    const { items } = await logRead(env, { want: 15, types: ['reg', 'cancel', 'ok', 'ask', 'coop', 'order', 'custom', 'fail'] });
     const list = items.filter((x) => isAdm || mine.includes(x.c)).slice(0, 15);
     const lines = list.map((x) => {
       const bk = new Date(x.t + 7 * 3600e3), at = `${pad2(bk.getUTCDate())}.${pad2(bk.getUTCMonth() + 1)} ${pad2(bk.getUTCHours())}:${pad2(bk.getUTCMinutes())}`;
       const nm = x.un ? '@' + h(x.un) : `<a href="tg://user?id=${x.u}">${h(x.n || x.u)}</a>`;
-      const what = { reg: x.k === 'manager' ? '⚠️ запись без оплаты' : '🎟 запись', ok: '✅ подтверждено', ask: '❓ вопрос', coop: '🤝 сотрудничество', order: '🎉 заказ игр', custom: '✨ своё мероприятие', fail: '⛔ не доставлено' }[x.a] || x.a;
+      const what = { reg: x.k === 'manager' ? '⚠️ запись без оплаты' : '🎟 запись', ok: '✅ подтверждено', cancel: '❌ отмена записи', ask: '❓ вопрос', coop: '🤝 сотрудничество', order: '🎉 заказ игр', custom: '✨ своё мероприятие', fail: '⛔ не доставлено' }[x.a] || x.a;
       return `<b>${at}</b> ${what} · ${nm}${x.e ? ' · ' + h(x.e) : ''}${x.p ? ` · ${x.p} чел.` : ''}${x.b ? ' · ' + h(x.b) : ''}${isAdm && x.c ? ' · ' + h(cityName(x.c)) : ''}`;
     });
     return tgCall(env, 'sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML', text: lines.length ? `📒 <b>Последние события</b>\n\n${lines.join('\n')}\n\nПолный журнал — в приложении, вкладка «Админ».` : '📒 Журнал пока пуст.' });
@@ -545,6 +577,7 @@ export default {
       }
       if (req.method === 'POST' && url.pathname === '/api/register') return await register(req, env, send);
       if (req.method === 'POST' && url.pathname === '/api/request') return await request(req, env, send);
+      if (req.method === 'POST' && url.pathname === '/api/cancel') return await cancelSignup(req, env, send);
       if (req.method === 'GET' && url.pathname === '/api/my') {
         const u = await userOf(req, env);
         if (!u) return send(401, { error: 'Откройте приложение из Telegram' });

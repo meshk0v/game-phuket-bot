@@ -567,7 +567,7 @@ const EventPage = {
       ${gpOf(e) ? `<div class="fact wide"><span>Стоимость</span><b>Мужчины — ${num(gpOf(e).m)} ${gpOf(e).cur}<br>Девушки — ${num(gpOf(e).f)} ${gpOf(e).cur}</b></div>` : `<div class="fact"><span>Стоимость</span><b>${priceTxt(e.price)}</b></div>`}
       ${e.dur ? (() => { const [main, ...rest] = e.dur.split(' · '), note = rest.join(' · '); const long = !note && main.length > 18; return `<div class="fact ${note || long ? 'wide' : ''}"><span>Длительность</span><b class="${long ? 'long' : ''}">${esc(main)}</b>${note ? `<small class="fnote">${esc(note)}</small>` : ''}</div>`; })() : ''}
     </div>
-    ${myReg(e) ? `<div class="booked-box">${myBadge(myReg(e))}<p>${myReg(e).k === 'manager' ? 'Менеджер свяжется с вами, чтобы помочь с оплатой.' : 'Ждём вас на игре! Если планы изменились — напишите нам.'}</p></div>` : `
+    ${myReg(e) ? `<div class="booked-box">${myBadge(myReg(e))}<p>${myReg(e).k === 'manager' ? 'Менеджер свяжется с вами, чтобы помочь с оплатой.' : 'Ждём вас на игре!'}</p>${myReg(e).k === 'manager' ? '' : '<button class="btn ghost danger" id="unreg" style="margin-top:14px">Отменить запись</button>'}</div>` : `
     ${stepperHtml(e, newReg(e))}
     ${e.price || gpOf(e) ? `<div class="total"><span class="mute">Итого</span><b id="sum">${localTotal(e, newReg(e))}</b></div>` : ''}`}
     <button class="btn ghost" style="margin-top:18px" data-go="ask/${esc(e.id)}">Задать вопрос по этой игре</button>`;
@@ -575,6 +575,7 @@ const EventPage = {
   bind: (id) => {
     const e = EVENTS.find((x) => x.id === id) || EVENTS[0];
     $('[data-map]')?.addEventListener('click', () => { haptic(); openLink(e.map); });
+    $('#unreg')?.addEventListener('click', () => { haptic(); cancelRegistration(e); });
     if (!e || myReg(e)) return; // уже записан — кнопки «Записаться» нет
     const r = newReg(e);
     const label = () => `Записаться${r.n > 1 ? ` · ${r.n} чел.` : ''}`;
@@ -683,6 +684,25 @@ async function sendRequest(type, data, title, okMsg, after) {
   if (!r.ok) { notify('error'); return toast(r.j?.error || 'Не удалось отправить. Проверьте интернет и повторите'); }
   delete IDEM[sig];
   done(title, okMsg, after);
+}
+
+// Отмена записи: подтверждение → база клуба. После отмены снова появляется кнопка «Записаться»
+async function cancelRegistration(e) {
+  const ok = await modal({ icon: '!', title: 'Отменить запись?', text: 'По возврату оплаты с вами свяжется менеджер.', buttons: [{ text: 'Назад', kind: 'ghost', value: false }, { text: 'Отменить запись', value: true }], dismiss: false });
+  if (ok !== true || sending) return;
+  if (!API_OK || !inTG) { notify('error'); return toast('Отмена работает только в Telegram'); }
+  sending = true;
+  const btn = $('#unreg'); if (btn) { btn.disabled = true; btn.textContent = 'Отменяем…'; }
+  const sig = 'cancel|' + e.id;
+  const r = await getJSON(API + '/api/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHdr() }, body: JSON.stringify({ eventId: e.id, idem: idemFor(sig) }) }, 30000);
+  sending = false;
+  if (!r.ok && r.j?.code !== 'already_cancelled') {
+    if (btn) { btn.disabled = false; btn.textContent = 'Отменить запись'; }
+    notify('error'); return toast(r.j?.error || 'Не удалось отменить. Проверьте интернет и повторите');
+  }
+  delete IDEM[sig];
+  MY = MY.filter((x) => !(x.e === e.id && x.d === isoDay(e)));
+  notify('success'); toast('Запись отменена'); route();
 }
 
 const Pay = {
