@@ -257,6 +257,7 @@ async function register(req, env, send) {
   await deliver(env, ev.city, saved ? `${text}\n\n🗂 Запись в базе клуба №${saved.signup_id}` : text, hasFile ? file : null, markup, logBase);
   await rate.bump();
   await logAdd(env, { ...logBase, a: 'reg', x: comment });
+  if (saved) await remindSet(env, user.id, ev);
 
   // подтверждение клиенту в чат с ботом (если не получится — не страшно)
   const ack = method === 'manager'
@@ -281,6 +282,7 @@ async function cancelSignup(req, env, send) {
   const mine = await gpGames(env, { from: ev.date, to: ev.date, initData: initOf(req) })
     .then((r) => r.games?.find((g) => 'gp' + g.id === ev.id)?.my_signup, () => null);
   try { await gpCancel(env, initOf(req), ev.id.slice(2), idemKey(user, b.idem)); } catch (e) { return gpFail(send, e); }
+  await remindDrop(env, user.id, ev.id);
   await rate.bump();
   const d = new Date(ev.date + 'T00:00:00Z'), when = `${WD_FULL[d.getUTCDay()]}, ${d.getUTCDate()} ${MON[d.getUTCMonth()]}, ${ev.time}`;
   const paidBy = METHOD_NAME[Object.keys(PAY_API).find((k) => PAY_API[k] === mine?.pay_method)];
@@ -296,6 +298,46 @@ async function cancelSignup(req, env, send) {
   await logAdd(env, { ...logBase, a: 'cancel' });
   await tgCall(env, 'sendMessage', { chat_id: user.id, parse_mode: 'HTML', text: `Запись отменена.\n\n🎭 ${h(ev.title)}\n📅 ${h(when)}\n\nПо возврату оплаты с вами свяжется менеджер.` });
   return send(200, { ok: true });
+}
+
+/* ---------- Напоминание за 2 часа до игры (тем, кто записался через бота) ---------- */
+const REMIND_BEFORE = 2 * 3600e3;
+const remindKey = (eventId, uid) => `remind:${eventId}:${uid}`;
+async function remindSet(env, uid, ev) {
+  const start = Date.parse(`${ev.date}T${ev.time}:00+07:00`); // игры клуба — по времени Пхукета
+  if (!(start - Date.now() > REMIND_BEFORE)) return remindDrop(env, uid, ev.id); // меньше двух часов — напоминать уже нечего
+  const metadata = { u: uid, e: ev.id, s: start, t: ev.title.slice(0, 80), g: ev.gather || '', p: ev.place.slice(0, 80), m: (ev.map || '').slice(0, 300) };
+  try { await env.CONFIG.put(remindKey(ev.id, uid), '', { metadata, expiration: Math.floor(start / 1000) + 86400 }); } catch { /* напоминание не должно ломать запись */ }
+}
+const remindDrop = (env, uid, eventId) => env.CONFIG.delete(remindKey(eventId, uid)).catch(() => {});
+// Запускается по расписанию раз в 5 минут
+async function sendReminders(env) {
+  const due = [];
+  let cursor;
+  do {
+    const r = await env.CONFIG.list({ prefix: 'remind:', cursor });
+    due.push(...r.keys.filter((k) => k.metadata));
+    cursor = r.list_complete ? null : r.cursor;
+  } while (cursor);
+  if (!due.length) return;
+  // свежая афиша: отменённые игры из неё пропадают, у перенесённых — новое время. Если клуб недоступен, идём по сохранённому
+  const games = await gpGames(env, afishaRange()).then((r) => new Map((r.games || []).map((g) => ['gp' + g.id, g])), () => null);
+  let sent = 0;
+  for (const { name, metadata: m } of due) {
+    if (sent >= 40) break; // предел запросов за один запуск — остальные уйдут через 5 минут
+    const g = games?.get(m.e);
+    if (games && !g) { if (m.s <= Date.now()) await env.CONFIG.delete(name); continue; } // отменена или уже началась
+    const ev = g ? clubEvent(g) : { title: m.t, gather: m.g, place: m.p, map: m.m };
+    const start = g ? Date.parse(g.starts_at) : m.s, left = start - Date.now();
+    if (left <= 0) { await env.CONFIG.delete(name); continue; }
+    if (left > REMIND_BEFORE) continue;
+    const min = Math.round(left / 60e3), inTime = min >= 110 ? '2 часа' : min >= 60 ? `1 час${min > 60 ? ` ${min - 60} мин` : ''}` : `${min} мин`;
+    const time = new Date(start + 7 * 3600e3).toISOString().slice(11, 16);
+    const text = `⏰ <b>Игра начнётся через ${inTime}</b>\n\n🎭 ${h(ev.title)}\n🕖 ${ev.gather ? `Сбор ${h(ev.gather)}, начало ${time}` : `Начало ${time}`}\n📍 ${h(ev.place)}\n\nЖдём вас!`;
+    await env.CONFIG.delete(name); // сначала удаляем, чтобы не прислать дважды
+    await tgCall(env, 'sendMessage', { chat_id: m.u, parse_mode: 'HTML', text, ...(ev.map ? { reply_markup: { inline_keyboard: [[{ text: '📍 Открыть на карте', url: ev.map }]] } } : {}) });
+    sent++;
+  }
 }
 
 const REQ_KIND = { ask: 'question', coop: 'partnership', order: 'order', custom: 'event' };
@@ -551,6 +593,9 @@ async function serveMedia(req, env, id, suffix) {
 }
 
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(sendReminders(env));
+  },
   async fetch(req, env) {
     const url = new URL(req.url);
     const origin = req.headers.get('Origin');

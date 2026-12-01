@@ -7,6 +7,10 @@ compatibility_date = "2024-11-01"
 binding = "CONFIG"
 id = "84e01df014ec46cfb3bab9daf3236437"
 
+# напоминания об играх: проверка раз в 5 минут
+[triggers]
+crons = ["*/5 * * * *"]
+
 [vars]
 WEBAPP_URL = "https://meshk0v.github.io/game-phuket-bot/"
 GP_API_URL = "https://admin.gamephuket.com/api/bot"
