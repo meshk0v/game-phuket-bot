@@ -333,11 +333,11 @@ async function sendReminders(env) {
     if (left > REMIND_BEFORE) continue;
     const min = Math.round(left / 60e3), inTime = min >= 110 ? '2 часа' : min >= 60 ? `1 час${min > 60 ? ` ${min - 60} мин` : ''}` : `${min} мин`;
     const time = new Date(start + 7 * 3600e3).toISOString().slice(11, 16);
-    const area = ev.area ? ', ' + h(ev.area) : '', day = new Date(start + 7 * 3600e3);
+    const area = ev.area ? ', ' + h(ev.area) : '';
     // оформление как у остальных уведомлений: заголовок, детали игры в цитате, подпись
     const text = [
       `⏰ <b>Игра начнётся через ${inTime}</b>`, '',
-      `<blockquote>🎭 <b>${h(ev.title)}</b>\n📅 ${WD_FULL[day.getUTCDay()]}, ${day.getUTCDate()} ${MON[day.getUTCMonth()]}\n🕖 ${ev.gather ? `Сбор ${h(ev.gather)} · начало ${time}` : `Начало ${time}`}\n📍 ${h(ev.place)}${area}</blockquote>`, '',
+      `<blockquote>🎭 <b>${h(ev.title)}</b>\n🕖 ${ev.gather ? `Сбор ${h(ev.gather)} · начало ${time}` : `Начало ${time}`}\n📍 ${h(ev.place)}${area}</blockquote>`, '',
       'Ждём вас! 🎭',
     ].join('\n');
     await env.CONFIG.delete(name); // сначала удаляем, чтобы не прислать дважды
