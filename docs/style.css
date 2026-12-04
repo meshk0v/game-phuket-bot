@@ -416,7 +416,7 @@ html:not([data-mobile]) .toast{top:auto;bottom:calc(var(--bot) + 160px)}
 
 /* журнал в админке */
 
-.notg{min-height:calc(100vh - 60px);display:flex;flex-direction:column;justify-content:center;gap:18px;max-width:420px;margin:0 auto}
-.notg .logo{height:46px;width:auto;align-self:flex-start}
+.notg{min-height:calc(100vh - 60px);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:18px;max-width:420px;margin:0 auto}
+.notg .logo{height:46px;width:auto}
 .notg h1{font-size:54px}
-.notg .btn{text-decoration:none;text-align:center;margin-top:8px}
+.notg .btn{text-decoration:none;text-align:center;margin-top:8px;width:100%}

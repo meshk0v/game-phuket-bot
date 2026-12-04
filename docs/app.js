@@ -1452,7 +1452,6 @@ function tgUser(k) {
   if (!inTG) {
     $('#tabs').style.display = 'none';
     app.innerHTML = `<section class="notg">${LOGO}<h1 class="d">Перейдите<br><span class="red">в Telegram</span></h1>
-      <p class="lead">Приложение работает внутри Telegram. Откройте бота — там афиша, запись на игры и заявки.</p>
       <a class="btn" href="https://t.me/Game_PlaceBot">Открыть @Game_PlaceBot</a></section>`;
     return;
   }
