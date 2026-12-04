@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Выкладка на сервер: собирает worker/index.js в один файл и копирует сайт и сервер.
 #   bash deploy/deploy.sh            — всё (сайт + бот)
-#   bash deploy/deploy.sh site       — только сайт (docs/)
+#   bash deploy/deploy.sh site       — только сайт (site/)
 # Вход на сервер — обычный ssh (спросит пароль root, если не настроен ключ). SERVER можно переопределить.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SERVER="${SERVER:-root@147.45.249.22}"
 SSH="ssh"
 
-rsync -az --delete -e "$SSH" --chown=root:root docs/ "$SERVER:/opt/gamephuket/site/"
+rsync -az --delete -e "$SSH" --chown=root:root site/ "$SERVER:/opt/gamephuket/site/"
 echo "Сайт выложен"
 [ "${1:-}" = site ] && exit 0
 

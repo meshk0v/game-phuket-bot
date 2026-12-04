@@ -5,7 +5,7 @@ https://147-45-249-22.sslip.io
 
 | Что | Где на сервере |
 |---|---|
-| Сайт (папка `docs/`) | `/opt/gamephuket/site`, отдаёт Caddy |
+| Сайт (папка `site/`) | `/opt/gamephuket/site`, отдаёт Caddy |
 | Бот и API (`worker/index.js`, собранный в `worker.mjs`, + `run.mjs`, `kv.mjs`) | `/opt/gamephuket/app`, служба `gamephuket` (Node 22 в `/opt/node`) |
 | Данные (бывший Cloudflare KV: настройки, реквизиты, QR, лента, журнал, напоминания) | `/var/lib/gamephuket/kv` |
 | Ключи и настройки | `/etc/gamephuket.env` (только root) |
@@ -19,4 +19,4 @@ https://147-45-249-22.sslip.io
 Журнал бота: `journalctl -u gamephuket -f`. Перезапуск: `systemctl restart gamephuket`.
 
 Cloudflare Worker `game-phuket-api` больше не основной: вебхук и кнопка бота указывают на этот сервер,
-сайт на GitHub Pages тоже ходит в его API. Не выкладывайте `worker/` в Cloudflare командой `wrangler deploy`.
+а GitHub Pages (папка `docs/`) только перенаправляет на этот сервер — для старых кнопок бота. Не выкладывайте `worker/` в Cloudflare командой `wrangler deploy`.

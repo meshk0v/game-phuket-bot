@@ -37,7 +37,7 @@ const adminOf = (req) => {
 /* ---------- Конфиг: города и афиша (data/config.json) ---------- */
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const CFG_FILE = path.join(DATA_DIR, 'config.json');
-const DEFAULT_CFG = JSON.parse(fs.readFileSync(path.join(__dirname, 'docs', 'default-config.json'), 'utf8'));
+const DEFAULT_CFG = JSON.parse(fs.readFileSync(path.join(__dirname, 'site', 'default-config.json'), 'utf8'));
 let state;
 try { state = JSON.parse(fs.readFileSync(CFG_FILE, 'utf8')); } catch { state = { rev: 1, config: DEFAULT_CFG }; }
 function persist() {
@@ -128,7 +128,7 @@ http.createServer(async (req, res) => {
   }
 
   let rel; try { rel = decodeURIComponent(url.pathname); } catch { res.writeHead(400); return res.end(); }
-  const root = path.join(__dirname, 'docs');
+  const root = path.join(__dirname, 'site');
   const file = path.join(root, rel === '/' ? 'index.html' : rel);
   if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     res.writeHead(404); return res.end('Not found');

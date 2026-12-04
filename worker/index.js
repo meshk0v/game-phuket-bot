@@ -1,6 +1,6 @@
 // Cloudflare Worker: API для мини-аппа Game Phuket (города и афиша).
 // Хранилище — Workers KV (ключ "state"). Тот же API, что и в server.js.
-import DEFAULT_CFG from '../docs/default-config.json';
+import DEFAULT_CFG from '../site/default-config.json';
 import { gpEnabled, gpGames, gpRefs, gpSignup, gpCancel, gpRequest, gpReceipt, gpCreateGame, gpPatchGame } from './gpApi.js';
 
 const enc = new TextEncoder();
