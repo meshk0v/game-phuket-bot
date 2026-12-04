@@ -1448,6 +1448,14 @@ function tgUser(k) {
 
 /* ---------------- старт ---------------- */
 (async () => {
+  // открыто в обычном браузере, а не в Telegram — отправляем в бота
+  if (!inTG) {
+    $('#tabs').style.display = 'none';
+    app.innerHTML = `<section class="notg">${LOGO}<h1 class="d">Перейдите<br><span class="red">в Telegram</span></h1>
+      <p class="lead">Приложение работает внутри Telegram. Откройте бота — там афиша, запись на игры и заявки.</p>
+      <a class="btn" href="https://t.me/Game_PlaceBot">Открыть @Game_PlaceBot</a></section>`;
+    return;
+  }
   if (tg) {
     if (/^(ios|android|android_x)$/.test(tg.platform)) document.documentElement.dataset.mobile = '1';
     tg.ready(); tg.expand();
