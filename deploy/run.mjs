@@ -43,3 +43,32 @@ const tick = () => {
   setTimeout(tick, 300e3 - (Date.now() % 300e3));
 };
 setTimeout(tick, 300e3 - (Date.now() % 300e3));
+
+// Telegram не может подключиться к серверу снаружи (вебхук «Connection timed out»), поэтому при TG_POLLING=1
+// сервер сам забирает сообщения через getUpdates (исходящее соединение) и передаёт их в тот же обработчик /api/tg.
+if (process.env.TG_POLLING === '1' && env.BOT_TOKEN) {
+  const api = `${env.TELEGRAM_API || 'https://api.telegram.org'}/bot${env.BOT_TOKEN}`;
+  const call = async (method, body, ms) => {
+    const r = await fetch(`${api}/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
+    return r.json();
+  };
+  const handle = (u) => worker.fetch(new Request('http://localhost/api/tg', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Telegram-Bot-Api-Secret-Token': env.TG_WEBHOOK_SECRET || '' }, body: JSON.stringify(u),
+  }), env, ctx).catch((e) => console.error('update:', e));
+  (async () => {
+    // вебхук мешает getUpdates; накопившиеся сообщения не теряем
+    await call('deleteWebhook', { drop_pending_updates: false }, 20e3).catch((e) => console.error('deleteWebhook:', e.message));
+    let offset = 0;
+    for (;;) {
+      try {
+        const r = await call('getUpdates', { offset, timeout: 50, allowed_updates: ['message', 'callback_query'] }, 70e3);
+        if (!r.ok) { console.error('getUpdates:', r.description); await new Promise((ok) => setTimeout(ok, 5e3)); continue; }
+        for (const u of r.result) { offset = u.update_id + 1; await handle(u); }
+      } catch (e) {
+        console.error('getUpdates:', e.message);
+        await new Promise((ok) => setTimeout(ok, 3e3));
+      }
+    }
+  })();
+  console.log('game-phuket: Telegram — getUpdates');
+}

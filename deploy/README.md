@@ -12,6 +12,9 @@ https://147-45-249-22.sslip.io
 | HTTPS | Caddy, `/etc/caddy/Caddyfile`, сертификат Let's Encrypt продлевается сам |
 | Копии данных | каждый день в 03:30 UTC → `/var/backups/gamephuket`, хранятся 14 |
 
+**Сообщения из Telegram бот забирает сам (getUpdates, `TG_POLLING=1` в `/etc/gamephuket.env`)**: входящие соединения
+от Telegram до этого сервера не доходят («Connection timed out»), поэтому вебхук выключен. Исходящие запросы к Telegram работают напрямую.
+
 Выкладка изменений: `bash deploy/deploy.sh` (всё) или `bash deploy/deploy.sh site` (только сайт).
 Журнал бота: `journalctl -u gamephuket -f`. Перезапуск: `systemctl restart gamephuket`.
 
