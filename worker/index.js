@@ -457,7 +457,7 @@ async function onUpdate(env, u) {
   if (/^\/start(@\w+)?(\s|$)/.test(m.text) && m.chat.type === 'private') {
     if (!(await env.CONFIG.get('seen:' + m.from.id))) { await env.CONFIG.put('seen:' + m.from.id, '1'); await logAdd(env, { a: 'new', ...userLog(m.from) }); }
     return tgCall(env, 'sendMessage', { chat_id: m.chat.id, parse_mode: 'HTML',
-      text: 'Приветствую! 🎭\n<b>Game Phuket</b> — мафия-клуб на Пхукете.\n\nАфиша, запись на игры, частные мероприятия и сотрудничество — всё в приложении 👇',
+      text: '<b>Game Phuket</b> — мафия-клуб на Пхукете.\n\nАфиша, запись на игры, частные мероприятия и сотрудничество — всё в приложении 👇',
       reply_markup: { inline_keyboard: [[{ text: '🚀 Открыть Game Phuket', web_app: { url: env.WEBAPP_URL } }]] } });
   }
   if (/^\/log(@\w+)?(\s|$)/.test(m.text) && m.chat.type === 'private') {
