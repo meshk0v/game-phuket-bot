@@ -1,0 +1,22 @@
+[Unit]
+Description=Game Phuket: Telegram bot and mini app API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=gamephuket
+Group=gamephuket
+WorkingDirectory=/opt/gamephuket/app
+EnvironmentFile=/etc/gamephuket.env
+ExecStart=/opt/node/bin/node run.mjs
+Restart=always
+RestartSec=3
+MemoryMax=350M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/gamephuket
+
+[Install]
+WantedBy=multi-user.target
